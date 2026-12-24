@@ -408,7 +408,7 @@ export function registerGameHandlers(
           room.hostId,
           [{ playerId: user.id, playerName: user.name, pattern: result.pattern ?? '', timestamp: Date.now() }],
           callerState?.called ?? [],
-        );
+        ).then((saved) => { if (saved) io.to(code).emit('game:saved', {}); });
 
         succeed(callback, { valid: true, pattern: result.pattern });
       } else {
@@ -512,6 +512,8 @@ export function registerGameHandlers(
         await roomStore.setDabs(code, player.id, []);
         await roomStore.setPowerUps(code, player.id, []);
         await roomStore.setPowerUpEffects(code, player.id, roomStore.emptyPowerUpEffects());
+        // A friend who opened the table from Quiubo halfway through a game plays the next one.
+        if (user.table === code && player.isSpectator) await roomStore.addPlayer(code, { ...player, isSpectator: false });
       }
 
       const updatedRoom = await roomStore.getRoom(code);

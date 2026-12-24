@@ -11,6 +11,7 @@ import { PatternDisplay } from "@/components/bingo/PatternDisplay";
 import { CreatePatternDialog } from "@/components/bingo/CreatePatternDialog";
 import { useToast } from "@/components/ui/Toast";
 import { generateRoomCode, cn } from "@/lib/utils";
+import { inQuiubo } from "@/quiubo";
 
 const CARD_COUNT_OPTIONS = [1, 2, 3, 4];
 
@@ -27,6 +28,8 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
   const cardCount = useRoomStore((s) => s.cardCount);
   const setCardCount = useRoomStore((s) => s.setCardCount);
   const playerCardCounts = useRoomStore((s) => s.playerCardCounts);
+  const autoDaub = useRoomStore((s) => s.autoDaub);
+  const toggleAutoDaub = useRoomStore((s) => s.toggleAutoDaub);
   const { toast } = useToast();
 
   const isHost = user?.id === room.hostId;
@@ -137,8 +140,8 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
     <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 w-full max-w-4xl mx-auto px-3 sm:p-4 animate-page-enter">
       {/* Left / Main */}
       <div className="flex-1 space-y-6">
-        {/* Room Code */}
-        <div className="text-center space-y-2">
+        {/* Room Code. Friends from Quiubo come in through its card instead. */}
+        {!inQuiubo && <div className="text-center space-y-2">
           <p className="text-[10px] font-bold text-[var(--color-text-muted)] uppercase tracking-[0.2em]">
             {t("lobby.roomCode")}
           </p>
@@ -168,7 +171,7 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
           <p className="text-xs text-[var(--color-text-muted)]">
             {t("lobby.copyInvite")}
           </p>
-        </div>
+        </div>}
 
         {/* Host Settings */}
         {isHost && (
@@ -178,8 +181,13 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Variant (read-only after creation) */}
-              <div>
+              {/* Variant (read-only after creation, but a table from Quiubo opens before anyone chooses) */}
+              {inQuiubo ? <Select
+                label={t("lobby.variant")}
+                value={room.variant}
+                onValueChange={(variant) => updateSettings({ variant: variant as Room["variant"] })}
+                options={[{ value: "75", label: t("home.variant75") }, { value: "90", label: t("home.variant90") }]}
+              /> : <div>
                 <label className="block text-xs font-medium text-[var(--color-text-secondary)] mb-1">
                   {t("lobby.variant")}
                 </label>
@@ -188,7 +196,7 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
                     ? t("home.variant75")
                     : t("home.variant90")}
                 </div>
-              </div>
+              </div>}
 
               {/* Speed */}
               <Select
@@ -348,6 +356,22 @@ export function RoomLobby({ room, onLeave }: RoomLobbyProps) {
             ))}
           </div>
         </div>
+
+        {/* Friends from Quiubo never see the settings page, so this choice is here */}
+        {inQuiubo && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoDaub}
+            onClick={toggleAutoDaub}
+            className="flex w-full items-center justify-between gap-4 rounded-xl glass p-4 text-left cursor-pointer"
+          >
+            <span className="text-sm font-gaming tracking-wider text-gold">{t("autoDaub.toggle")}</span>
+            <span aria-hidden className={cn("flex h-7 w-12 shrink-0 items-center rounded-full border border-[var(--color-border)] p-1 transition-colors", autoDaub ? "bg-[var(--color-accent)]" : "bg-[var(--color-bg-primary)]")}>
+              <span className={cn("h-5 w-5 rounded-full bg-white transition-transform", autoDaub && "translate-x-[18px]")} />
+            </span>
+          </button>
+        )}
 
         {/* Actions */}
         <div className="flex flex-col gap-3">

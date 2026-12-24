@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { useRoomStore } from "@/stores/room-store";
 import { generateRoomCode, cn } from "@/lib/utils";
+import { inQuiubo } from "@/quiubo";
 
 export function Header() {
   const { t } = useTranslation(["common", "game"]);
@@ -32,13 +33,13 @@ export function Header() {
         {/* Logo - clickable to go home */}
         <button
           onClick={goHome}
-          className="font-gaming text-sm sm:text-lg tracking-wider text-gold hover:opacity-80 transition-opacity cursor-pointer"
+          className={cn("font-gaming text-sm sm:text-lg tracking-wider text-gold hover:opacity-80 transition-opacity cursor-pointer", inQuiubo && "min-h-11 pr-4")}
         >
-          {t("app.title")}
+          {inQuiubo ? "‹ Quiubo" : t("app.title")}
         </button>
 
         {/* Room controls - visible when in a room */}
-        {room && (
+        {room && !inQuiubo && (
           <div className="flex items-center gap-2">
             {/* Room code with copy */}
             <button

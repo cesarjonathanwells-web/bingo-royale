@@ -25,7 +25,8 @@ export async function callNextNumber(roomCode: string, variant: BingoVariant, io
       CallerManager.stopCalling(roomCode);
       await roomStore.updateRoom(roomCode, { state: 'finished' });
       io.to(roomCode).emit('game:finished', { reason: 'no_numbers_left', winners: [], calledNumbers: state.called });
-      void persistGameResult(roomCode, variant, room.hostId, [], state.called);
+      void persistGameResult(roomCode, variant, room.hostId, [], state.called)
+        .then((saved) => { if (saved) io.to(roomCode).emit('game:saved', {}); });
       return null;
     }
     const caller = await roomStore.getCallerState(roomCode);

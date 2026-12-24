@@ -87,6 +87,14 @@ export async function login(
   });
 }
 
+/** A friend from Quiubo: signed in and shown to their table. */
+export async function enterFromQuiubo(pass: string): Promise<AuthResponse & { room: string }> {
+  return fetchApi<AuthResponse & { room: string }>("/api/quiubo/enter", {
+    method: "POST",
+    body: JSON.stringify({ pass }),
+  });
+}
+
 // ============================================================
 // Stats API
 // ============================================================
