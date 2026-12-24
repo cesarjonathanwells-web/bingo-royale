@@ -93,6 +93,7 @@ interface RoomState {
   resumeGame: () => void;
   sendChat: (text: string) => void;
   updateSettings: (settings: {
+    variant?: BingoVariant;
     speed?: number;
     patterns?: string[];
     playerLimit?: number;

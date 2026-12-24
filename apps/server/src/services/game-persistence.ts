@@ -10,7 +10,7 @@ import type { BingoVariant, WinEvent } from '@bingo/shared';
 
 /**
  * Persist a completed game to PostgreSQL.
- * This is fire-and-forget: callers should use `void persistGameResult(...)`.
+ * Callers do not wait for it: `void persistGameResult(...)`. Resolves to true once everything is stored.
  */
 export async function persistGameResult(
   roomCode: string,
@@ -18,13 +18,13 @@ export async function persistGameResult(
   hostId: string,
   winners: WinEvent[],
   calledNumbers: number[],
-): Promise<void> {
+): Promise<boolean> {
   const db = getDb();
-  if (!db) return; // No DB in dev mode
+  if (!db) return false; // No DB in dev mode
 
   try {
     const room = await roomStore.getRoom(roomCode);
-    if (!room) return;
+    if (!room) return false;
 
     const players = await roomStore.getPlayers(roomCode);
 
@@ -45,7 +45,7 @@ export async function persistGameResult(
       finishedAt: new Date(),
     }).returning();
 
-    if (!game) return;
+    if (!game) return false;
 
     // 2. Insert game_players and update user_stats for each player
     for (const player of players) {
@@ -82,7 +82,9 @@ export async function persistGameResult(
     }
 
     console.log(`[Persistence] Game ${game.id} saved with ${players.length} players`);
+    return true;
   } catch (err) {
     console.error('[Persistence] Error saving game result:', err);
+    return false;
   }
 }

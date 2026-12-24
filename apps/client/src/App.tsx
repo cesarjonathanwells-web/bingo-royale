@@ -4,6 +4,7 @@ import {
   createRouter,
   createRoute,
   createRootRoute,
+  createMemoryHistory,
   Outlet,
   useParams,
   useNavigate,
@@ -21,6 +22,8 @@ import { useSocket } from "@/hooks/useSocket";
 import { useThemeEffect } from "@/hooks/useTheme";
 import { useRoomStore } from "@/stores/room-store";
 import { useAuthStore } from "@/stores/auth-store";
+import { BackToQuiubo, QuiuboTable } from "@/QuiuboTable";
+import { inQuiubo } from "@/quiubo";
 
 // ============================================================
 // Route definitions
@@ -33,7 +36,7 @@ const rootRoute = createRootRoute({
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: HomeWrapper,
+  component: inQuiubo ? BackToQuiubo : HomeWrapper,
 });
 
 const roomRoute = createRoute({
@@ -62,7 +65,9 @@ const settingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([homeRoute, roomRoute, statsRoute, profileRoute, settingsRoute]);
 
-const router = createRouter({ routeTree });
+// Inside Quiubo the phone's back button belongs to Quiubo, so this page adds nothing to its history.
+const router = createRouter({ routeTree, ...(inQuiubo ? { history: createMemoryHistory() } : {}) });
+const openTable = (room: string) => router.history.replace(`/room/${room}`);
 
 // ============================================================
 // Layout
@@ -78,7 +83,7 @@ function RootLayout() {
     <div className="app-shell flex flex-col min-h-[100dvh]">
       <ConnectionStatus />
       {!isInGame && <Header />}
-      <main className={`flex-1 flex flex-col ${isInGame ? "" : "app-main-with-nav"}`}>
+      <main className={`flex-1 flex flex-col ${isInGame || inQuiubo ? "" : "app-main-with-nav"}`}>
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center">
@@ -89,7 +94,7 @@ function RootLayout() {
           <Outlet />
         </Suspense>
       </main>
-      {!isInGame && <BottomNav />}
+      {!isInGame && !inQuiubo && <BottomNav />}
     </div>
   );
 }
@@ -152,7 +157,7 @@ function ProfileWrapper() {
 export default function App() {
   return (
     <ToastProvider>
-      <RouterProvider router={router} />
+      {inQuiubo ? <QuiuboTable open={openTable}><RouterProvider router={router} /></QuiuboTable> : <RouterProvider router={router} />}
     </ToastProvider>
   );
 }

@@ -11,6 +11,11 @@ const envSchema = z.object({
   JWT_SECRET: z.string().default('dev-secret-change-in-production'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CORS_ORIGIN: z.string().default('*'),
+  // Quiubo signs its passes with a private key that never leaves its server. This half only checks them.
+  QUIUBO_ORIGIN: z.string().url().default('https://quiubo.magnaopus.co'),
+  QUIUBO_PUBLIC_KEY: z.string().default(
+    'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFQdSngb+md7rvBq0e11XnM/cbKdP0YJxRJlBJWHr4IymGR09SxqtnIQvIwQ1YBgPfbI8prP1t+hZvuvXR807ZA==',
+  ),
 });
 
 function loadConfig() {

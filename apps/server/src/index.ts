@@ -15,6 +15,7 @@ import authRoutes from './routes/auth.js';
 import statsRoutes from './routes/stats.js';
 import healthRoutes from './routes/health.js';
 import profileRoutes from './routes/profile.js';
+import quiuboRoutes from './routes/quiubo.js';
 import { serveClient } from './client-assets.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,6 +33,12 @@ app.use(
   }),
 );
 
+// Only Quiubo may show the game inside another page
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${config.QUIUBO_ORIGIN}`);
+  next();
+});
+
 // Body parsing
 app.use(express.json());
 
@@ -41,6 +48,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/health', healthRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/quiubo', quiuboRoutes);
 
 // --------------- Static files (production) ---------------
 

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { GameState, BingoVariant } from "@bingo/shared";
 import { generateRoomCode, cn } from "@/lib/utils";
+import { inQuiubo } from "@/quiubo";
 
 interface GameTopBarProps {
   gameState: GameState;
@@ -39,8 +40,8 @@ export function GameTopBar({
 
         {/* Right: Room code chip + menu button */}
         <div className="flex items-center gap-1">
-          {/* Room code chip */}
-          <button
+          {/* Room code chip. Friends from Quiubo come in through its card instead. */}
+          {!inQuiubo && <button
             onClick={handleCopyCode}
             className={cn(
               "min-h-11 px-3 rounded-lg text-[11px] font-mono font-bold",
@@ -50,7 +51,7 @@ export function GameTopBar({
             title={t("game.share")}
           >
             {generateRoomCode(roomCode)}
-          </button>
+          </button>}
 
           {/* Leave game button */}
           <button

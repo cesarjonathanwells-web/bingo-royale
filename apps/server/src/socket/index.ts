@@ -14,6 +14,8 @@ import { registerRoomHandlers } from './handlers/room.js';
 import { registerGameHandlers } from './handlers/game.js';
 import { registerChatHandlers } from './handlers/chat.js';
 import * as roomStore from '../redis/room-store.js';
+import { HOST_GRACE, replaceMissingHost } from '../services/hosts.js';
+import { withRoomLock } from '../services/room-lock.js';
 
 const afkTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -97,6 +99,10 @@ export function createSocketServer(httpServer: HttpServer): Server {
       if (!roomCode) return;
 
       try {
+        // A phone that changes network connects again before the old connection ends
+        const connections = await io.in(roomCode).fetchSockets();
+        if (connections.some((other) => other.data.user?.id === user.id)) return;
+
         // Mark player as disconnected
         const players = await roomStore.getPlayers(roomCode);
         const player = players.find((p) => p.id === user.id);
@@ -110,6 +116,11 @@ export function createSocketServer(httpServer: HttpServer): Server {
             playerId: user.id,
             connected: false,
           });
+
+          // A table from Quiubo does not wait for a host who closed the app
+          const passOn = () => void withRoomLock(roomCode, () => replaceMissingHost(roomCode, io))
+            .catch((err) => console.error('[Socket.IO] Host change error:', err));
+          if (user.table === roomCode) setTimeout(passOn, HOST_GRACE);
 
           // Set AFK timer - remove player if they don't reconnect
           const timer = setTimeout(async () => {
@@ -131,7 +142,7 @@ export function createSocketServer(httpServer: HttpServer): Server {
                 const remaining = await roomStore.getPlayers(roomCode);
                 if (remaining.length === 0) {
                   await roomStore.deleteRoom(roomCode);
-                }
+                } else if (user.table === roomCode) passOn();
               }
             } catch (err) {
               console.error('[Socket.IO] AFK cleanup error:', err);

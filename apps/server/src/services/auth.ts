@@ -20,6 +20,8 @@ export interface TokenPayload {
   name: string;
   isGuest: boolean;
   locale: string;
+  /** The one room a friend from Quiubo came for. */
+  table?: string;
 }
 
 // --------------- Extended socket with user ---------------
@@ -33,9 +35,9 @@ export interface AuthenticatedSocket extends Socket {
 
 // --------------- Generate Token ---------------
 
-export function generateToken(payload: TokenPayload): string {
+export function generateToken(payload: TokenPayload, expiresIn: '7d' | '12h' = TOKEN_EXPIRY): string {
   return jwt.sign(payload, config.JWT_SECRET, {
-    expiresIn: TOKEN_EXPIRY,
+    expiresIn,
   });
 }
 

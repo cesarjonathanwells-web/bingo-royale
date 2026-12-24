@@ -20,6 +20,7 @@ import * as roomStore from '../../redis/room-store.js';
 import { CallerManager } from '../../services/caller.js';
 import { withRoomLock } from '../../services/room-lock.js';
 import { sendPowerUpState } from '../../services/powerups.js';
+import { replaceMissingHost } from '../../services/hosts.js';
 
 async function restoreGame(socket: AuthenticatedSocket, room: Room, io: Server): Promise<void> {
   if (room.state !== 'in_progress') return;
@@ -58,6 +59,26 @@ function rejectRoomRequest(socket: AuthenticatedSocket, callback: unknown, error
   // Older clients do not supply acknowledgements. They still need a terminal
   // error event to leave their joining state instead of waiting indefinitely.
   else socket.emit('error', { message: error });
+}
+
+const defaultPatterns = (variant: BingoVariant): string[] => variant === '90'
+  ? ['one_line', 'two_lines', 'full_house']
+  : ['top_row', 'middle_row', 'bottom_row', 'diagonal_down', 'diagonal_up', 'four_corners', 'blackout'];
+
+function newRoom(code: string, host: { id: string; name: string }, options: Partial<Pick<Room, 'variant' | 'speed' | 'patterns' | 'playerLimit'>> = {}): Room {
+  const variant = options.variant ?? '75';
+  return {
+    code,
+    hostId: host.id,
+    variant,
+    state: 'lobby',
+    speed: options.speed ?? SPEED_PRESETS[1]!.ms, // Default to 'normal'
+    patterns: options.patterns ?? defaultPatterns(variant),
+    customPatterns: [],
+    playerLimit: options.playerLimit ?? DEFAULT_PLAYER_LIMIT,
+    players: [{ id: host.id, name: host.name, isHost: true, connected: true, isSpectator: false }],
+    createdAt: Date.now(),
+  };
 }
 
 /** Validate that a value is a well-formed custom WinPattern. */
@@ -108,42 +129,19 @@ export function registerRoomHandlers(
         return;
       }
       const variant: BingoVariant = data?.variant === '90' ? '90' : '75';
-      const speed =
-        typeof data?.speed === 'number'
-          ? data.speed
-          : SPEED_PRESETS[1]!.ms; // Default to 'normal'
-      // Default patterns: rows + diagonals + blackout if none specified
-      const defaultPatterns = variant === '90' ? ['one_line', 'two_lines', 'full_house'] : ['top_row', 'middle_row', 'bottom_row', 'diagonal_down', 'diagonal_up', 'four_corners', 'blackout'];
-      const patterns: string[] = Array.isArray(data?.patterns) && data.patterns.length > 0
-        ? data.patterns
-        : defaultPatterns;
       const playerLimit =
         typeof data?.playerLimit === 'number'
           ? Math.min(Math.max(data.playerLimit, 2), MAX_PLAYERS)
           : DEFAULT_PLAYER_LIMIT;
 
       const code = generateRoomCode();
-
-      const hostPlayer: Player = {
-        id: user.id,
-        name: user.name,
-        isHost: true,
-        connected: true,
-        isSpectator: false,
-      };
-
-      const room: Room = {
-        code,
-        hostId: user.id,
+      const room = newRoom(code, user, {
         variant,
-        state: 'lobby',
-        speed,
-        patterns,
-        customPatterns: [],
         playerLimit,
-        players: [hostPlayer],
-        createdAt: Date.now(),
-      };
+        ...(typeof data?.speed === 'number' ? { speed: data.speed } : {}),
+        // Default patterns: rows + diagonals + blackout if none specified
+        ...(Array.isArray(data?.patterns) && data.patterns.length > 0 ? { patterns: data.patterns } : {}),
+      });
 
       await roomStore.createRoom(room);
 
@@ -191,7 +189,15 @@ export function registerRoomHandlers(
         return;
       }
 
-      const room = await roomStore.getRoom(code);
+      let room = await roomStore.getRoom(code);
+      // A table from Quiubo opens with whoever sits down first, so its card in a chat never goes stale.
+      const abandoned = room && room.state !== 'lobby' && !room.players.some((p) => p.connected || p.id === user.id);
+      if (user.table === code && (!room || abandoned)) {
+        CallerManager.stopCalling(code);
+        await roomStore.deleteRoom(code);
+        room = newRoom(code, user);
+        await roomStore.createRoom(room);
+      }
       if (!room) {
         const msg = 'Room not found';
         rejectRoomRequest(socket, callback, msg);
@@ -207,6 +213,7 @@ export function registerRoomHandlers(
         await roomStore.addPlayer(code, existingPlayer);
         await socket.join(code);
         socket.data.roomCode = code;
+        if (user.table === code) await replaceMissingHost(code, io, user.id);
 
         const updatedRoom = await roomStore.getRoom(code);
 
@@ -246,6 +253,7 @@ export function registerRoomHandlers(
       await roomStore.addPlayer(code, newPlayer);
       await socket.join(code);
       socket.data.roomCode = code;
+      if (user.table === code) await replaceMissingHost(code, io, user.id);
 
       const updatedRoom = await roomStore.getRoom(code);
 
@@ -405,6 +413,8 @@ export function registerRoomHandlers(
       }
       if (data?.variant === '75' || data?.variant === '90') {
         updates.variant = data.variant;
+        // The figures of one variant mean nothing in the other.
+        if (data.variant !== room.variant && !updates.patterns) updates.patterns = defaultPatterns(data.variant);
       }
 
       await roomStore.updateRoom(code, updates);

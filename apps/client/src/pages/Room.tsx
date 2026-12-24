@@ -12,8 +12,11 @@ import { GameView } from "@/components/game/GameView";
 import { GameFinished } from "@/components/game/GameFinished";
 import { getSocket } from "@/socket";
 import { Button } from "@/components/ui/Button";
-import type { PowerUpId, PowerUpUseOptions } from "@bingo/shared";
+import type { GameState, PowerUpId, PowerUpUseOptions } from "@bingo/shared";
 import { POWER_UP_MAP, resolvePattern } from "@bingo/shared";
+
+// Someone who arrives after the last ball saw none of the game.
+const UNSEEN_GAME: GameState = { calledNumbers: [], currentNumber: null, currentLetter: null, paused: false, startedAt: 0, winners: [] };
 
 interface RoomPageProps {
   code: string;
@@ -293,7 +296,7 @@ export function Room({ code }: RoomPageProps) {
       )}
 
       {/* Finished */}
-      {room.state === "finished" && gameState && (
+      {room.state === "finished" && (
         <motion.div
           key="finished"
           className="flex-1 flex flex-col"
@@ -303,7 +306,7 @@ export function Room({ code }: RoomPageProps) {
           transition={{ duration: 0.4, ease: "easeOut" }}
         >
           <GameFinished
-            gameState={gameState}
+            gameState={gameState ?? UNSEEN_GAME}
             customPatterns={room.customPatterns}
             isHost={isHost}
             onNewRound={newRound}
